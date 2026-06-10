@@ -1,6 +1,7 @@
 import { View, ActivityIndicator } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAuthStore } from '../src/hooks/useAuthStore';
+import { Colors } from '../src/constants/colors';
 
 export default function Index() {
   const { user, initialized } = useAuthStore();
@@ -12,17 +13,14 @@ export default function Index() {
           flex: 1,
           justifyContent: 'center',
           alignItems: 'center',
-          backgroundColor: '#25253A',
+          backgroundColor: Colors.bg,
         }}
       >
-        <ActivityIndicator color="#4A90E2" size="large" />
+        <ActivityIndicator color={Colors.accent} size="large" />
       </View>
     );
   }
 
-  if (user) {
-    return <Redirect href="/(tabs)/home" />;
-  }
-
-  return <Redirect href="/(auth)/role-select" />;
+  if (user && !user.isAnonymous) return <Redirect href="/(tabs)/home" />;
+  return <Redirect href="/(auth)/entry" />;
 }

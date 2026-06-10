@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { ColorValue } from 'react-native';
+import { Colors } from '../../src/constants/colors';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -13,9 +14,13 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: '#111111', borderTopWidth: 0 },
-        tabBarActiveTintColor: '#4A90E2',
-        tabBarInactiveTintColor: '#666666',
+        tabBarStyle: {
+          backgroundColor: Colors.tabBg,
+          borderTopWidth: 0.5,
+          borderTopColor: Colors.border,
+        },
+        tabBarActiveTintColor: Colors.accent,
+        tabBarInactiveTintColor: Colors.sub,
         tabBarLabelStyle: { fontSize: 12 },
       }}
     >
@@ -26,38 +31,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <TabIcon name="compass-outline" color={color} />,
         }}
       />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: '탐색',
-          tabBarIcon: ({ color }) => <TabIcon name="search-outline" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="battle"
-        options={{
-          title: '배틀',
-          tabBarIcon: ({ color }) => <TabIcon name="flame-outline" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="art-issue"
-        options={{
-          title: 'Art Issue',
-          tabBarIcon: ({ color }) => <TabIcon name="book-outline" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="upload"
-        options={{
-          title: '업로드',
-          tabBarIcon: ({ color }) => <TabIcon name="add-circle-outline" color={color} />,
-        }}
-      />
+      <Tabs.Screen name="explore" options={{ href: null }} />
+      <Tabs.Screen name="battle" options={{ href: null }} />
+      <Tabs.Screen name="art-issue" options={{ href: null }} />
+      <Tabs.Screen name="upload" options={{ href: null }} />
       <Tabs.Screen
         name="profile"
         options={{
-          title: '프로필',
+          title: '마이',
           tabBarIcon: ({ color }) => <TabIcon name="person-outline" color={color} />,
         }}
       />

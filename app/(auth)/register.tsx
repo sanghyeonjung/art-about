@@ -1,69 +1,102 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
   KeyboardAvoidingView,
   Platform,
+  Animated,
   ActivityIndicator,
 } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { signUp } from '../../src/services';
+import { saveOnboardingData } from '../../src/services/user.service';
+import { Colors } from '../../src/constants/colors';
+import type { OnboardingData } from '../../src/types';
+import Step0Credentials from '../../src/components/onboarding/Step0Credentials';
+import Step1Nickname from '../../src/components/onboarding/Step1Nickname';
+import Step2AgeGroup from '../../src/components/onboarding/Step2AgeGroup';
+import Step3ArtBackground from '../../src/components/onboarding/Step3ArtBackground';
+import Step4MuseumFrequency from '../../src/components/onboarding/Step4MuseumFrequency';
+import Step5AppPurpose from '../../src/components/onboarding/Step5AppPurpose';
 
-const C = {
-  BG: '#25253A',
-  INPUT_BG: '#1E1E30',
-  TEXT_PRIMARY: '#FFFFFF',
-  TEXT_SECONDARY: '#9090A8',
-  TEXT_PLACEHOLDER: '#606078',
-  BUTTON_PRIMARY: '#4A4A6A',
-};
+const TOTAL = 6;
 
 export default function RegisterScreen() {
-  const { role } = useLocalSearchParams<{ role: 'artist' | 'collector' }>();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [step, setStep] = useState(1);
+  const [credentials, setCredentials] = useState({ email: '', password: '' });
+  const [data, setData] = useState<Partial<OnboardingData>>({});
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
-  const subtitle =
-    role === 'artist'
-      ? '작가로서의 여정을 위해\n몇 가지 정보가 필요해요.'
-      : '컬렉터로서의 여정을 위해\n몇 가지 정보가 필요해요.';
-
-  const showToast = (message: string) => {
-    setToast(message);
-    setTimeout(() => setToast(null), 3000);
+  const fade = (action: () => void) => {
+    Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start(() => {
+      action();
+      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    });
   };
 
-  const handleRegister = async () => {
-    if (!email || !password || !displayName) {
-      showToast('모든 항목을 입력해주세요.');
+  const goBack = () => {
+    if (step === 1) {
+      router.back();
       return;
     }
-    if (password.length < 8) {
-      showToast('비밀번호는 8자 이상이어야 해요.');
-      return;
-    }
+    fade(() => setStep((s) => s - 1));
+  };
 
+  const handleCredentials = (email: string, password: string) => {
+    fade(() => {
+      setCredentials({ email, password });
+      setStep(2);
+    });
+  };
+
+  const advance = <K extends keyof OnboardingData>(key: K, value: OnboardingData[K]) => {
+    fade(() => {
+      setData((d) => ({ ...d, [key]: value }));
+      setStep((s) => s + 1);
+    });
+  };
+
+  const complete = async (appPurpose: OnboardingData['appPurpose']) => {
+    const finalData = { ...data, appPurpose } as OnboardingData;
+    setLoading(true);
     try {
-      setLoading(true);
-      await signUp(email, password);
+      const result = await signUp(credentials.email, credentials.password);
+      await saveOnboardingData(result.user.uid, finalData);
       router.replace('/(tabs)/home');
     } catch (e: any) {
       const msg =
         e.code === 'auth/email-already-in-use'
           ? '이미 사용 중인 이메일이에요.'
           : e.code === 'auth/invalid-email'
-            ? '유효하지 않은 이메일 형식이에요.'
-            : '회원가입에 실패했어요. 다시 시도해주세요.';
-      showToast(msg);
-    } finally {
+            ? '유효하지 않은 이메일이에요.'
+            : '회원가입에 실패했어요. 다시 시도해 주세요.';
+      setToast(msg);
+      setTimeout(() => setToast(null), 3000);
       setLoading(false);
+    }
+  };
+
+  const renderStep = () => {
+    switch (step) {
+      case 1:
+        return <Step0Credentials onNext={handleCredentials} />;
+      case 2:
+        return <Step1Nickname onNext={(v) => advance('nickname', v)} />;
+      case 3:
+        return <Step2AgeGroup onNext={(v) => advance('ageGroup', v)} />;
+      case 4:
+        return <Step3ArtBackground onNext={(v) => advance('artBackground', v)} />;
+      case 5:
+        return <Step4MuseumFrequency onNext={(v) => advance('museumFrequency', v)} />;
+      case 6:
+        return <Step5AppPurpose onNext={complete} />;
+      default:
+        return null;
     }
   };
 
@@ -73,67 +106,23 @@ export default function RegisterScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.inner}>
-          <TouchableOpacity style={styles.back} onPress={() => router.back()} activeOpacity={0.8}>
-            <Text style={styles.backText}>←</Text>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={goBack} activeOpacity={0.7}>
+            <Text style={styles.back}>←</Text>
           </TouchableOpacity>
-
-          <Text style={styles.title}>ArtAbout을 시작해볼까요?</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
-
-          <View style={styles.fields}>
-            <View style={styles.field}>
-              <Text style={styles.label}>이메일</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="art@example.com"
-                placeholderTextColor={C.TEXT_PLACEHOLDER}
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>비밀번호</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="영문, 숫자 포함 8자 이상"
-                placeholderTextColor={C.TEXT_PLACEHOLDER}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-              />
-            </View>
-
-            <View style={styles.field}>
-              <Text style={styles.label}>활동명</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="어떤 이름으로 활동하실 건가요?"
-                placeholderTextColor={C.TEXT_PLACEHOLDER}
-                value={displayName}
-                onChangeText={setDisplayName}
-              />
-            </View>
-          </View>
-
-          <TouchableOpacity
-            style={[styles.button, loading && styles.buttonDisabled]}
-            activeOpacity={0.8}
-            onPress={handleRegister}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>계속하기</Text>
-            )}
-          </TouchableOpacity>
+          <Text style={styles.stepLabel}>
+            {step} / {TOTAL}
+          </Text>
         </View>
+        <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
+          {renderStep()}
+        </Animated.View>
       </KeyboardAvoidingView>
-
+      {loading && (
+        <View style={styles.overlay}>
+          <ActivityIndicator color={Colors.accent} size="large" />
+        </View>
+      )}
       {toast !== null && (
         <View style={styles.toast}>
           <Text style={styles.toastText}>{toast}</Text>
@@ -144,40 +133,34 @@ export default function RegisterScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: C.BG },
+  container: { flex: 1, backgroundColor: Colors.bg },
   flex: { flex: 1 },
-  inner: { flex: 1, paddingHorizontal: 24, paddingTop: 16 },
-  back: { marginBottom: 24 },
-  backText: { fontSize: 24, color: C.TEXT_PRIMARY },
-  title: { fontSize: 26, fontWeight: 'bold', color: C.TEXT_PRIMARY, marginBottom: 12 },
-  subtitle: { fontSize: 15, color: C.TEXT_SECONDARY, lineHeight: 22, marginBottom: 36 },
-  fields: { gap: 20, marginBottom: 36 },
-  field: { gap: 8 },
-  label: { fontSize: 14, color: C.TEXT_SECONDARY },
-  input: {
-    backgroundColor: C.INPUT_BG,
-    borderRadius: 12,
-    padding: 16,
-    color: C.TEXT_PRIMARY,
-    fontSize: 15,
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingTop: 8,
+    paddingBottom: 16,
   },
-  button: {
-    backgroundColor: C.BUTTON_PRIMARY,
-    borderRadius: 12,
-    padding: 16,
+  back: { fontSize: 24, color: Colors.text },
+  stepLabel: { fontSize: 14, color: Colors.sub },
+  content: { flex: 1, paddingHorizontal: 24 },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(14,14,16,0.85)',
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: C.TEXT_PRIMARY, fontSize: 16, fontWeight: '600' },
   toast: {
     position: 'absolute',
     bottom: 48,
     left: 24,
     right: 24,
-    backgroundColor: '#333350',
+    backgroundColor: Colors.surface,
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
   },
-  toastText: { color: C.TEXT_PRIMARY, fontSize: 14 },
+  toastText: { color: Colors.text, fontSize: 14 },
 });
